@@ -1,0 +1,87 @@
+version: '3.8'
+
+services:
+  # 🔌 The Hardware Listener (Bridges USB to Redis)
+  usb-worker:
+    build:
+      context: .
+      dockerfile: ./usb-worker/Dockerfile
+    container_name: mesh_usb_worker
+    restart: unless-stopped
+    # 🔓 Elevates container permissions to access host hardware devices
+    privileged: true
+    user: "root" 
+    # ⚠️ CRITICAL: Maps your Heltec V4 from Linux directly into the container
+    # 🔌 Explicitly mount the exact hardware node path directly
+    devices:
+      - "/dev/ttyACM0:/dev/ttyACM0"
+    volumes:
+      - ./models:/app/models
+      - ./usb-worker:/app/usb-worker
+    depends_on:
+      - redis
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=${REDIS_PORT}
+      - SERIAL_PORT=/dev/ttyACM0
+
+  # 🧠 The FastAPI Backend (WebSockets & Data Aggregation)
+  backend:
+    build:
+      context: .
+      dockerfile: ./backend/Dockerfile
+    container_name: mesh_backend
+    restart: unless-stopped
+    ports:
+      - "${BACKEND_PORT}:${BACKEND_PORT}"
+    volumes:
+      - ./models:/app/models
+      - ./backend:/app/backend
+    depends_on:
+      - redis
+      - mongodb
+    environment:
+      - PORT=${BACKEND_PORT}
+      - REDIS_HOST=redis
+      - REDIS_PORT=${REDIS_PORT}
+      - MONGO_URI=mongodb://mongodb:${MONGO_PORT}/meshtastic
+      - FRONTEND_URL=${FRONTEND_URL}
+
+  # 📥 Redis (The high-speed Pub/Sub message broker)
+  redis:
+    image: redis:7-alpine
+    container_name: mesh_redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT}:${REDIS_PORT}"
+
+  # 💾 MongoDB (Document storage with modern Time-Series optimizations)
+  mongodb:
+    image: mongo:7.0
+    container_name: mesh_mongodb
+    restart: unless-stopped
+    ports:
+      - "${MONGO_PORT}:${MONGO_PORT}"
+    volumes:
+      - mongo_data:/data/db
+
+  # 🌐 The React Frontend Dashboard (Vite SPA)
+  frontend:
+    build:
+      context: .
+      dockerfile: ./frontend/Dockerfile
+      args:
+        - FRONTEND_PORT=${FRONTEND_PORT}
+    container_name: mesh_frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT}:${FRONTEND_PORT}"
+    volumes:
+      - ./frontend:/app/frontend
+      - /app/frontend/node_modules
+    environment:
+      - VITE_API_URL=${VITE_API_URL}
+      - VITE_WS_URL=${VITE_WS_URL}
+
+volumes:
+  mongo_data:

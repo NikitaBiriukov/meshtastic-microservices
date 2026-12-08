@@ -1,0 +1,28 @@
+# === Python / Compilation ===
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+ENV/
+env/
+
+# === Docker Volumes / Databases ===
+# Prevents committing your local MongoDB or Redis data folders
+mongo_data/
+redis_data/
+.docker/
+
+# === IDEs / System ===
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# === Frontend / Node (For the next step) ===
+node_modules/
+dist/
+.env.local
+.env.development.local
+.env.production.local
